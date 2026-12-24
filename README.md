@@ -12,17 +12,21 @@ Expo SDK 57 / React Native / TypeScript mobile client for the NearFix final-year
 ## Checks
 
 - `npx tsc --noEmit`
-- `node --test tests/roles.test.mjs`
+- `npm test`
 - `npx expo export --platform android` (bundle check, not a device or live backend test)
 
-## Initial mobile foundation
+## Mobile foundation and booking workflows
 
 - Google OIDC redirect, session restoration, user bootstrap using `ensureUser`, role selection constrained by Cognito groups and protected Expo Router workspace.
 - Customer discovery of approved active service listings with area/category search, availability filter, saved services, and request form using the web booking schema.
 - Customer/provider booking list, provider availability via `updateMyProviderProfile`, admin read-only booking view and profile display/name editing.
 - Loading, error, empty, retry, mutation pending and unconfigured-backend states.
 
-Booking response/proposals, lifecycle actions, chat, provider onboarding/service management, notifications, reports and deeper admin workflows are next steps, not yet mobile-complete. Booking requests follow the current web API; backend authorization/state-transition hardening must be done before real-user production use. See [web architecture and parity plan](docs/mobile-parity.md).
+- Booking details and role-specific negotiation: propose date, location and price, customer approval/rejection, provider acceptance/decline/arrival/start/completion, customer cancellation, and a booking-scoped conversation with refresh.
+- Provider business profile editing and service-listing creation/edit/hide/publish. Customer-side provider application status (verification document submission remains on web).
+- Conditional booking and listing writes detect stale records; role/participant checks run in the mobile client before writes. These are **development controls**, not a substitute for enforcing authorization and business rules in the shared backend.
+
+Service photos, provider document onboarding, notifications, reviews, support, reports and deeper admin workflows are next steps, not yet mobile-complete. Booking mutations follow the current development web API; backend authorization/state-transition hardening must be done before real-user production use. See [web architecture and parity plan](docs/mobile-parity.md).
 
 ## Sources of truth
 

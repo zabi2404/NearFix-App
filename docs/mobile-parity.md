@@ -16,9 +16,9 @@ Reviewed the pushed web `main` at `9b8679c81deb2e7960a0788baea8187a92883681` and
 |---|---|---|
 | Sign-in/profile | `src/data/userServices.ts`, `src/ProtectedRoute.tsx`, `amplify/functions/ensureUser/handler.ts` | Google and bootstrap, role guard, name edit; native live testing pending |
 | Discovery and favourites | `src/data/CUSTOMER/CustomerServices.ts`, `src/pages/Customer/ServiceListingDetailPage.tsx` | Active/approved services, search/availability, save/unsave |
-| Booking | `src/data/BOOKING/BookingServices.ts`, `src/pages/Common/Booking.tsx` | Request with date, location, description; customer/provider/admin views; photo uploads later |
-| Negotiation and chat | Booking proposal fields, `BookingMessage`, `src/pages/Common/ChatPage.tsx` | Next: proposal UI, explicit customer approval, response/lifecycle and chat after trusted mutation hardening |
-| Providers | `src/data/PROVIDER/ProviderServices.ts`, `src/pages/Provider/*`, custom provider profile Lambda | Own profile and availability; onboarding, verification status, listing CRUD next |
+| Booking | `src/data/BOOKING/BookingServices.ts`, `src/pages/Common/Booking.tsx` | Request, participant booking actions, change proposal approval, customer/provider/admin views; photo uploads later |
+| Negotiation and chat | Booking proposal fields, `BookingMessage`, `src/pages/Common/ChatPage.tsx` | Mobile proposal/approval, lifecycle and booking-scoped chat UI; shared backend hardening pending |
+| Providers | `src/data/PROVIDER/ProviderServices.ts`, `src/pages/Provider/*`, custom provider profile Lambda | Own profile and availability, application status, listing create/edit/visibility; documents and image upload next |
 | Support, notifications, reviews | `src/data/SUPPORT`, `src/data/NOTIFICATION`, reviews model | Next after core lifecycle |
 | Admin | `src/data/ADMIN`, role-gated routing, audit Lambda, admin content publishing | Read-only booking overview now, other administration on web until required mobile scope is settled |
 
