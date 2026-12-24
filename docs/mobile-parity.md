@@ -18,9 +18,9 @@ Reviewed the pushed web `main` at `9b8679c81deb2e7960a0788baea8187a92883681` and
 | Discovery and favourites | `src/data/CUSTOMER/CustomerServices.ts`, `src/pages/Customer/ServiceListingDetailPage.tsx` | Active/approved services, search/availability, save/unsave |
 | Booking | `src/data/BOOKING/BookingServices.ts`, `src/pages/Common/Booking.tsx` | Request, participant booking actions, change proposal approval, customer/provider/admin views; photo uploads later |
 | Negotiation and chat | Booking proposal fields, `BookingMessage`, `src/pages/Common/ChatPage.tsx` | Mobile proposal/approval, lifecycle and booking-scoped chat UI; shared backend hardening pending |
-| Providers | `src/data/PROVIDER/ProviderServices.ts`, `src/pages/Provider/*`, custom provider profile Lambda | Own profile and availability, application status, listing create/edit/visibility; documents and image upload next |
-| Support, notifications, reviews | `src/data/SUPPORT`, `src/data/NOTIFICATION`, reviews model | Next after core lifecycle |
-| Admin | `src/data/ADMIN`, role-gated routing, audit Lambda, admin content publishing | Read-only booking overview now, other administration on web until required mobile scope is settled |
+| Providers | `src/data/PROVIDER/ProviderServices.ts`, `src/pages/Provider/*`, custom provider profile Lambda | Profile, availability, listing create/edit/photo/visibility; application documents gated for synthetic test backend |
+| Support, notifications, reviews | `src/data/SUPPORT`, `src/data/NOTIFICATION`, reviews model | In-app notifications, customer review, provider reviews, support and admin response added |
+| Admin | `src/data/ADMIN`, role-gated routing, audit Lambda, admin content publishing | Mobile overview, applications, users/providers, categories/listings, support, audit, bookings and targeted account notices; advanced marketing/payment workflows remain on web |
 
 ## Release readiness
 

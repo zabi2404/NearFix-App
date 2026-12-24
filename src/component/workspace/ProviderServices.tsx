@@ -22,6 +22,8 @@ import {
   inputStyle,
   money,
 } from "./Ui";
+import ImagePickerField from "./ImagePickerField";
+import type { PickedImage } from "@/lib/uploads";
 const unitLabels: Record<PricingType, string> = {
   PER_TASK: "Per job",
   PER_HOUR: "Per hour",
@@ -50,6 +52,7 @@ function ListingForm({
   );
   const [description, setDescription] = useState(initial?.description ?? "");
   const [validation, setValidation] = useState("");
+  const [images, setImages] = useState<PickedImage[]>([]);
   const categories = useQuery({
     queryKey: ["categories"],
     queryFn: listCategories,
@@ -60,7 +63,7 @@ function ListingForm({
       return;
     }
     setValidation("");
-    save({ category, price: Number(price), pricingType, description });
+    save({ category, price: Number(price), pricingType, description, images });
   };
   return (
     <View className={`${card} gap-2`}>
@@ -116,6 +119,16 @@ function ListingForm({
         maxLength={2000}
         value={description}
         onChangeText={setDescription}
+      />
+      <ImagePickerField
+        title="Add service photos"
+        images={images}
+        onChange={setImages}
+        max={Math.min(
+          4,
+          Math.max(0, 8 - (initial?.ProductImages?.length ?? 0)),
+        )}
+        disabled={saving}
       />
       {initial?.ProductImages?.length ? (
         <Text className={body}>Existing service photos will be preserved.</Text>

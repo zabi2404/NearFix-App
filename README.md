@@ -7,7 +7,7 @@ Expo SDK 57 / React Native / TypeScript mobile client for the NearFix final-year
 1. Install the project's dependencies with `npm ci`.
 2. Copy the **generated client configuration** `amplify_outputs.json` from the running NearFix web backend into this repository root. It is intentionally ignored by Git. Do not copy AWS access keys, OAuth client secrets, `.aws` files or user data. The shared backend already declares `nearfixapp://callback/` and `nearfixapp://signout/`; confirm these are deployed and the app client allows them.
 3. Native authentication uses Amplify's native browser module; use a development build (not Expo Go): `npx expo run:android` or `npx expo run:ios` on a suitable machine, then `npx expo start --dev-client`. For a UI-only web check run `npm run web`; Amplify React Native web support is not guaranteed. Without the outputs file, the app shows its configuration requirement instead of pretending to log in.
-4. Use only test users and a designated development backend when testing booking or profile writes.
+4. Use only test users and a designated development backend when testing booking or profile writes. `npm run check:backend` validates config/callback presence without printing the file. Set `NEARFIX_REQUIRE_BACKEND=1` for a configured build; identity and booking attachment rehearsal additionally requires `NEARFIX_ENABLE_TEST_UPLOADS=1` and synthetic documents only.
 
 ## Checks
 
@@ -26,7 +26,11 @@ Expo SDK 57 / React Native / TypeScript mobile client for the NearFix final-year
 - Provider business profile editing and service-listing creation/edit/hide/publish. Customer-side provider application status (verification document submission remains on web).
 - Conditional booking and listing writes detect stale records; role/participant checks run in the mobile client before writes. These are **development controls**, not a substitute for enforcing authorization and business rules in the shared backend.
 
-Service photos, provider document onboarding, notifications, reviews, support, reports and deeper admin workflows are next steps, not yet mobile-complete. Booking mutations follow the current development web API; backend authorization/state-transition hardening must be done before real-user production use. See [web architecture and parity plan](docs/mobile-parity.md).
+- Provider application workflow with synthetic-test gated verification photo submission and admin verification; provider reviews, service photos, avatar uploads, booking attachments in the designated synthetic test environment, and customer/provider role switching constrained by Cognito claims.
+- Completed-booking reviews, in-app notifications and booking/message activity, support tickets, administrator application/user/provider/category/listing management and support response/audit views. Provider and admin dashboard totals are booking values, not payment records.
+- App identifiers and EAS development/preview setup, and strict backend preflight checks.
+
+The implemented core modules require a live development backend and actual native device QA. OS push transport, production authorization hardening, distance-based proximity, actual payment processing, and advanced web-only admin workflows are not represented as completed. Do not enable identity/booking-document uploads for real users before server privacy authorization is verified. See [release readiness](docs/release-readiness.md) and the [web architecture and parity plan](docs/mobile-parity.md).
 
 ## Sources of truth
 

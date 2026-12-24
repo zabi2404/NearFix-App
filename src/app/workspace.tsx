@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/context/SessionContext";
-import { updateName } from "@/data/user";
+import { updateName, updateAvatar, changeWorkspace } from "@/data/user";
 import {
   listServices,
   listFavourites,
@@ -38,6 +38,16 @@ import ProviderServices, {
   ProviderProfileForm,
 } from "@/component/workspace/ProviderServices";
 import ProviderApplicationStatus from "@/component/workspace/ProviderApplicationStatus";
+import {
+  NotificationInbox,
+  SupportDesk,
+  ProviderReviews,
+} from "@/component/workspace/AccountModules";
+import ImagePickerField from "@/component/workspace/ImagePickerField";
+import { testUploadsEnabled, photoUrl, type PickedImage } from "@/lib/uploads";
+import AdminWorkspace from "@/component/workspace/AdminWorkspace";
+import ContentBanner from "@/component/workspace/ContentBanner";
+import ProviderSummary from "@/component/workspace/ProviderSummary";
 function Discovery({
   userId,
   favouritesOnly,
@@ -50,6 +60,7 @@ function Discovery({
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [onlineOnly, setOnlineOnly] = useState(false);
+  const [reviewProvider, setReviewProvider] = useState<string | null>(null);
   const services = useQuery({
     queryKey: ["services", userId],
     queryFn: listServices,
@@ -79,6 +90,7 @@ function Discovery({
   const loadError = services.error || favourites.error;
   return (
     <View className="gap-3">
+      {!favouritesOnly && <ContentBanner userId={userId} />}
       <Text className={heading}>
         {favouritesOnly ? "Saved services" : "Find local help"}
       </Text>
@@ -157,6 +169,26 @@ function Discovery({
               disabled={toggle.isPending || favourites.isLoading}
               onPress={() => toggle.mutate(service.id)}
             />
+            {service.provider && (
+              <Action
+                secondary
+                title={
+                  reviewProvider === service.provider.id
+                    ? "Hide reviews"
+                    : "Provider reviews"
+                }
+                onPress={() =>
+                  setReviewProvider(
+                    reviewProvider === service.provider!.id
+                      ? null
+                      : service.provider!.id,
+                  )
+                }
+              />
+            )}
+            {service.provider && reviewProvider === service.provider.id && (
+              <ProviderReviews providerId={service.provider.id} />
+            )}
           </View>
         ))}
     </View>
@@ -177,6 +209,7 @@ function RequestForm({
   const [description, setDescription] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
+  const [images, setImages] = useState<PickedImage[]>([]);
   const qc = useQueryClient();
   const create = useMutation({
     mutationFn: () => {
@@ -185,6 +218,7 @@ function RequestForm({
         location,
         description,
         scheduledAt,
+        images,
       });
     },
     onSuccess: async () => {
@@ -235,6 +269,15 @@ function RequestForm({
         value={description}
         onChangeText={setDescription}
       />
+      {testUploadsEnabled && (
+        <ImagePickerField
+          title="Synthetic booking photos (optional)"
+          images={images}
+          onChange={setImages}
+          max={3}
+          disabled={create.isPending}
+        />
+      )}
       {create.error && (
         <Text accessibilityRole="alert" className="text-red-600">
           {errText(create.error)}
@@ -276,6 +319,7 @@ function ProviderHome({ userId }: { userId: string }) {
   return (
     <View className="gap-3">
       <Text className={heading}>Provider workspace</Text>
+      <ProviderSummary userId={userId} />
       <LoadState
         loading={profile.isLoading}
         error={profile.error}
@@ -317,7 +361,10 @@ function ProviderHome({ userId }: { userId: string }) {
         </View>
       )}
       {profile.data && (
-        <ProviderServices provider={profile.data} userId={userId} />
+        <>
+          <ProviderServices provider={profile.data} userId={userId} />
+          <ProviderReviews providerId={profile.data.id} />
+        </>
       )}
     </View>
   );
@@ -333,14 +380,38 @@ function Profile({
   email: string;
   role: Role;
 }) {
-  const { refresh, logout } = useSession();
+  const { refresh, logout, profile, groups } = useSession();
   const qc = useQueryClient();
   const [name, setName] = useState(initialName);
   const [signOutError, setSignOutError] = useState("");
+  const [images, setImages] = useState<PickedImage[]>([]);
+  const imageQuery = useQuery({
+    queryKey: ["avatar", userId, profile?.profileImage],
+    queryFn: () => photoUrl(profile!.profileImage!),
+    enabled: !!profile?.profileImage,
+  });
+  const avatar = useMutation({
+    mutationFn: () => {
+      if (!images[0]) throw new Error("Choose a profile photo.");
+      return updateAvatar(userId, images[0]);
+    },
+    onSuccess: async () => {
+      setImages([]);
+      await refresh();
+    },
+  });
+  const switchRole = useMutation({
+    mutationFn: (next: "CUSTOMER" | "PROVIDER") =>
+      changeWorkspace(userId, next),
+    onSuccess: async () => {
+      await refresh();
+    },
+  });
+
   useEffect(() => setName(initialName), [initialName]);
   const update = useMutation({
     mutationFn: () => updateName(userId, name),
-    onSuccess: refresh,
+    onSuccess: () => refresh(),
   });
   return (
     <View className="gap-3">
@@ -348,6 +419,48 @@ function Profile({
       <Text className={body}>
         {email} · {role}
       </Text>
+      {imageQuery.data && (
+        <Image
+          source={{ uri: imageQuery.data }}
+          className="h-20 w-20 rounded-full"
+        />
+      )}
+      <ImagePickerField
+        title="Profile photo"
+        images={images}
+        onChange={setImages}
+        disabled={avatar.isPending}
+      />
+      {images.length > 0 && (
+        <Action
+          title={avatar.isPending ? "Uploading…" : "Save photo"}
+          disabled={avatar.isPending}
+          onPress={() => avatar.mutate()}
+        />
+      )}
+      {avatar.error && (
+        <Text className="text-red-600">{errText(avatar.error)}</Text>
+      )}
+      {role !== "ADMIN" &&
+        (["CUSTOMER", "PROVIDER"] as const)
+          .filter((next) => groups.includes(next) && next !== role)
+          .map((next) => (
+            <Action
+              key={next}
+              title={`Switch to ${next.toLowerCase()} workspace`}
+              secondary
+              disabled={switchRole.isPending}
+              onPress={() => switchRole.mutate(next)}
+            />
+          ))}
+      <Action
+        secondary
+        title="Refresh account and permissions"
+        onPress={() => void refresh(true)}
+      />
+      {switchRole.error && (
+        <Text className="text-red-600">{errText(switchRole.error)}</Text>
+      )}
       <Text className={body}>Display name</Text>
       <TextInput
         accessibilityLabel="Display name"
@@ -383,15 +496,23 @@ function Profile({
 }
 export default function Workspace() {
   const { profile, role } = useSession();
-  const [tab, setTab] = useState<"home" | "bookings" | "saved" | "profile">(
-    "home",
-  );
+  const [tab, setTab] = useState<
+    "home" | "bookings" | "saved" | "profile" | "inbox" | "support"
+  >("home");
   const [selected, setSelected] = useState<Service | null>(null);
+  const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
+  useEffect(() => {
+    setTab("home");
+    setSelected(null);
+    setSelectedBooking(null);
+  }, [profile?.id, role]);
   if (!profile || !role) return null;
   const tabs =
     role === "CUSTOMER"
-      ? (["home", "bookings", "saved", "profile"] as const)
-      : (["home", "bookings", "profile"] as const);
+      ? (["home", "bookings", "saved", "inbox", "support", "profile"] as const)
+      : role === "PROVIDER"
+        ? (["home", "bookings", "inbox", "support", "profile"] as const)
+        : (["home", "bookings", "inbox", "profile"] as const);
   return (
     <SafeAreaView className="flex-1 bg-slate-50 dark:bg-slate-950">
       <View className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -425,7 +546,23 @@ export default function Workspace() {
             role={role}
           />
         ) : tab === "bookings" ? (
-          <BookingDesk userId={profile.id} role={role} />
+          <BookingDesk
+            key={selectedBooking ?? "all"}
+            initialId={selectedBooking}
+            userId={profile.id}
+            role={role}
+          />
+        ) : tab === "inbox" ? (
+          <NotificationInbox
+            userId={profile.id}
+            role={role}
+            openBooking={(id) => {
+              setSelectedBooking(id);
+              setTab("bookings");
+            }}
+          />
+        ) : tab === "support" && role !== "ADMIN" ? (
+          <SupportDesk userId={profile.id} role={role} />
         ) : role === "CUSTOMER" ? (
           <Discovery
             userId={profile.id}
@@ -435,18 +572,18 @@ export default function Workspace() {
         ) : role === "PROVIDER" ? (
           <ProviderHome userId={profile.id} />
         ) : (
-          <View className="gap-3">
-            <Text className={heading}>Administrator</Text>
-            <Text className={body}>
-              Review booking activity in the Bookings tab. Provider verification
-              and administrative management remain on the web application for
-              now.
-            </Text>
-            <Action title="View bookings" onPress={() => setTab("bookings")} />
-          </View>
+          <AdminWorkspace
+            userId={profile.id}
+            openBookings={() => setTab("bookings")}
+          />
         )}
       </ScrollView>
-      <View className="flex-row justify-around border-t border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="max-h-16 border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+        contentContainerClassName="flex-row items-center justify-around p-2"
+      >
         {tabs.map((item) => (
           <Pressable
             key={item}
@@ -454,6 +591,7 @@ export default function Workspace() {
             accessibilityState={{ selected: tab === item }}
             onPress={() => {
               setSelected(null);
+              setSelectedBooking(null);
               setTab(item);
             }}
             className="px-3 py-3"
@@ -465,7 +603,7 @@ export default function Workspace() {
             </Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

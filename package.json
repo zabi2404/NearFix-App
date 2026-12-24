@@ -12,11 +12,13 @@
     "aws-amplify": "^6.22.3",
     "expo": "~57.0.34",
     "expo-constants": "~57.0.18",
+    "expo-crypto": "~57.0.4",
     "expo-dev-client": "~57.0.19",
     "expo-device": "~57.0.2",
     "expo-font": "~57.0.4",
     "expo-glass-effect": "~57.0.5",
     "expo-image": "~57.0.5",
+    "expo-image-picker": "~57.0.22",
     "expo-linking": "~57.0.14",
     "expo-router": "~57.0.32",
     "expo-splash-screen": "~57.0.12",
@@ -51,7 +53,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "check:backend": "node scripts/check-backend.cjs"
   },
   "private": true
 }

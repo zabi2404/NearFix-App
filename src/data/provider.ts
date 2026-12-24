@@ -20,6 +20,7 @@ export type ListingInput = {
   price: number;
   pricingType: PricingType;
   description: string;
+  images?: PickedImage[];
 };
 export type Category = { id: string; name: string; isActive?: boolean | null };
 export async function listCategories() {
@@ -70,7 +71,18 @@ export async function saveListing(
     throw new Error(
       "Enter a valid category, price, pricing unit and description.",
     );
+  const retainedImages = (existing?.ProductImages ?? []).filter(
+    (value): value is string => !!value,
+  );
+  if ((input.images?.length ?? 0) + retainedImages.length > 8)
+    throw new Error("A listing can have at most eight photos.");
+  const uploaded = await Promise.all(
+    (input.images ?? []).map((image) =>
+      uploadPhoto(image, "provider-services"),
+    ),
+  );
   const fields = {
+    ProductImages: [...retainedImages, ...uploaded],
     category,
     description,
     price: input.price,
@@ -103,7 +115,6 @@ export async function saveListing(
         ...fields,
         providerId: provider.id,
         isActive: true,
-        ProductImages: [],
       },
     },
   );
@@ -189,4 +200,61 @@ export async function listMyApplications(userId: string) {
   return applications
     .filter((x) => x.userId === userId)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+import {
+  uploadPhoto,
+  testUploadsEnabled,
+  type PickedImage,
+} from "@/lib/uploads";
+import { normalizeTestApplication } from "@/lib/moduleGuards";
+export async function submitProviderApplication(
+  userId: string,
+  input: {
+    businessName: string;
+    serviceArea: string;
+    legalName: string;
+    cnic: string;
+    selfie: PickedImage;
+    front: PickedImage;
+    back: PickedImage;
+  },
+) {
+  await assertRole(userId, "CUSTOMER");
+  if (!testUploadsEnabled)
+    throw new Error(
+      "Identity submission is available only in the explicitly configured synthetic test environment.",
+    );
+  const { businessName, serviceArea, CNICNAME, CNICNumber } =
+    normalizeTestApplication(input);
+  const existing = await listMyApplications(userId);
+  if (
+    existing.some(
+      (a) =>
+        a.applicationStatus === "PENDING" || a.applicationStatus === "APPROVED",
+    )
+  )
+    throw new Error("You already have a pending or approved application.");
+  const [selfie, CNICFrontSide, CNICBackSide] = await Promise.all([
+    uploadPhoto(input.selfie, "provider-applications"),
+    uploadPhoto(input.front, "provider-applications"),
+    uploadPhoto(input.back, "provider-applications"),
+  ]);
+  const { createMyProviderApplication } = await gql<{
+    createMyProviderApplication: ProviderApplicationStatus | null;
+  }>(
+    "mutation ApplyProvider($businessName:String!,$serviceArea:String!,$CNICNAME:String,$CNICNumber:String,$selfie:String,$CNICFrontSide:String,$CNICBackSide:String){createMyProviderApplication(businessName:$businessName,serviceArea:$serviceArea,CNICNAME:$CNICNAME,CNICNumber:$CNICNumber,selfie:$selfie,CNICFrontSide:$CNICFrontSide,CNICBackSide:$CNICBackSide){id userId businessName serviceArea applicationStatus updatedAt}}",
+    {
+      businessName,
+      serviceArea,
+      CNICNAME,
+      CNICNumber,
+      selfie,
+      CNICFrontSide,
+      CNICBackSide,
+    },
+  );
+  if (!createMyProviderApplication)
+    throw new Error("Provider application was not created.");
+  return createMyProviderApplication;
 }

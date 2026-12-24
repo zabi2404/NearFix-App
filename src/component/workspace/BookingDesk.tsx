@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Text, TextInput, View } from "react-native";
+import { Alert, Text, TextInput, View, Image } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Role } from "@/lib/roles";
 import {
@@ -25,6 +25,44 @@ import {
   inputStyle,
   money,
 } from "./Ui";
+import { ReviewPanel } from "./AccountModules";
+import { testUploadsEnabled, photoUrl } from "@/lib/uploads";
+function BookingPhotos({
+  booking,
+  userId,
+}: {
+  booking: Booking;
+  userId: string;
+}) {
+  const paths = (booking.photos ?? []).filter(
+    (p): p is string => !!p && p.startsWith("booking-attachments/"),
+  );
+  const query = useQuery({
+    queryKey: ["booking-photos", userId, booking.id, paths.join(",")],
+    queryFn: () => Promise.all(paths.map(photoUrl)),
+    enabled: testUploadsEnabled && paths.length > 0,
+    gcTime: 0,
+  });
+  if (!testUploadsEnabled || !paths.length) return null;
+  return (
+    <View className="gap-2">
+      <Text className={body}>Synthetic booking attachments</Text>
+      <LoadState
+        loading={query.isLoading}
+        error={query.error}
+        retry={() => void query.refetch()}
+      />
+      {query.data?.map((uri, index) => (
+        <Image
+          key={index}
+          source={{ uri }}
+          className="h-32 w-full rounded-xl"
+          resizeMode="contain"
+        />
+      ))}
+    </View>
+  );
+}
 const labels: Record<BookingAction, string> = {
   PROPOSE: "Propose changes",
   APPROVE: "Allow changes",
@@ -240,13 +278,15 @@ function Conversation({
 export default function BookingDesk({
   userId,
   role,
+  initialId,
 }: {
   userId: string;
   role: Role;
+  initialId?: string | null;
 }) {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<(typeof statuses)[number]>("ALL");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialId ?? null);
   const [mode, setMode] = useState<"details" | "proposal" | "chat">("details");
   const [proposalSnapshot, setProposalSnapshot] = useState<Booking | null>(
     null,
@@ -396,6 +436,7 @@ export default function BookingDesk({
             )}
           </View>
         )}
+        {participantRole && <BookingPhotos booking={booking} userId={userId} />}
         {booking.changeStatus === "REJECTED" && (
           <Text className={body}>
             The proposed changes were rejected. The original terms remain
@@ -414,6 +455,9 @@ export default function BookingDesk({
             disabled={action.isPending}
             onPress={() => setMode("chat")}
           />
+        )}
+        {role === "CUSTOMER" && booking.status === "COMPLETED" && (
+          <ReviewPanel booking={booking} userId={userId} />
         )}
         {options.map((kind) => (
           <Action

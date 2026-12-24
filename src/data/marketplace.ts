@@ -1,3 +1,6 @@
+import { uploadPhoto, type PickedImage } from "@/lib/uploads";
+import { getCurrentUser, fetchAuthSession } from "aws-amplify/auth";
+import { verifiedRoles } from "@/lib/roles";
 import { gql, listAll } from "@/lib/amplify";
 import type { Role } from "@/lib/roles";
 import { getUrl } from "aws-amplify/storage";
@@ -5,6 +8,7 @@ import { getUrl } from "aws-amplify/storage";
 export type Provider = {
   id: string;
   userId: string;
+  updatedAt?: string;
   businessName?: string | null;
   bio?: string | null;
   experience?: string | null;
@@ -26,7 +30,7 @@ export type Service = {
   imageUrl?: string;
 };
 export const providerFields =
-  "id userId businessName bio experience serviceArea verificationStatus availabilityStatus";
+  "id userId businessName bio experience serviceArea verificationStatus availabilityStatus updatedAt";
 export const serviceFields = `id providerId category description price pricingType isActive updatedAt ProductImages provider { ${providerFields} }`;
 export async function listServices() {
   const items = await listAll<Service>(
@@ -134,11 +138,12 @@ export type Booking = {
   proposedPrice?: number | null;
   proposalNote?: string | null;
   canceledReason?: string | null;
+  photos?: (string | null)[] | null;
   user?: { name?: string | null } | null;
   provider?: { businessName?: string | null } | null;
 };
 export const bookingFields =
-  "id userId providerUserId providerId providerServiceId description location scheduledAt agreedPrice status changeStatus createdAt updatedAt arrivedAt startedAt completedAt proposedScheduledAt proposedLocation proposedPrice proposalNote canceledReason provider { businessName } user { name }";
+  "id userId providerUserId providerId providerServiceId description location scheduledAt agreedPrice status changeStatus createdAt updatedAt arrivedAt startedAt completedAt photos proposedScheduledAt proposedLocation proposedPrice proposalNote canceledReason provider { businessName } user { name }";
 export async function listBookings(role: Role, userId: string) {
   const filter =
     role === "ADMIN"
@@ -164,8 +169,24 @@ export async function listBookings(role: Role, userId: string) {
 export async function requestBooking(
   userId: string,
   serviceId: string,
-  input: { location: string; description: string; scheduledAt: string },
+  input: {
+    location: string;
+    description: string;
+    scheduledAt: string;
+    images?: PickedImage[];
+  },
 ) {
+  const [account, session] = await Promise.all([
+    getCurrentUser(),
+    fetchAuthSession(),
+  ]);
+  if (
+    account.userId !== userId ||
+    !verifiedRoles(session.tokens?.idToken?.payload["cognito:groups"]).includes(
+      "CUSTOMER",
+    )
+  )
+    throw new Error("Customer authorization required.");
   const { getProviderService: service } = await gql<{
     getProviderService: Service | null;
   }>(
@@ -188,6 +209,13 @@ export async function requestBooking(
     new Date(input.scheduledAt).getTime() <= Date.now()
   )
     throw new Error("Enter a future date, location and service description.");
+  if ((input.images?.length ?? 0) > 3)
+    throw new Error("Choose at most three booking photos.");
+  const photos = await Promise.all(
+    (input.images ?? []).map((image) =>
+      uploadPhoto(image, "booking-attachments"),
+    ),
+  );
   const result = await gql<{ createBooking: { id: string } | null }>(
     "mutation RequestBooking($input: CreateBookingInput!) { createBooking(input: $input) { id } }",
     {
@@ -202,7 +230,7 @@ export async function requestBooking(
         location: input.location.trim(),
         description: input.description.trim(),
         scheduledAt: new Date(input.scheduledAt).toISOString(),
-        photos: [],
+        photos,
       },
     },
   );
