@@ -1,39 +1,33 @@
-import SplashScreen from "@/component/SplashScreen";
-import { useFonts } from "expo-font";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
-import { useEffect, useState } from "react";
-import { useColorScheme } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import "../../global.css";
+import SplashScreen from '@/component/SplashScreen';
+import { SessionProvider, useSession } from '@/context/SessionContext';
+import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { useColorScheme } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import '../../global.css';
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 20_000 }, mutations: { retry: false } } });
+function Routes() {
+  const session = useSession();
+  if (session.phase === 'loading') return <SplashScreen />;
+  return <Stack screenOptions={{ headerShown: false }}>
+    <Stack.Protected guard={session.phase !== 'signedIn'}><Stack.Screen name="index" /></Stack.Protected>
+    <Stack.Protected guard={session.phase === 'signedIn'}><Stack.Screen name="workspace" /></Stack.Protected>
+    <Stack.Screen name="callback" />
+    <Stack.Screen name="signout" />
+  </Stack>;
+}
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  const [showSplash, setShowSplash] = useState(true);
-  const [fontsLoaded] = useFonts({
-    "ES Klarheit": require("@/assets/fonts/ESKlarheitGrotesk-Rg-TRIAL-BF6618a7002c70f.otf"),
-    "ES Klarheit Medium": require("@/assets/fonts/ESKlarheitGrotesk-Smbd-TRIAL-BF6618a70009538.otf"),
-    "ES Klarheit Bold": require("@/assets/fonts/ESKlarheitGrotesk-Bd-TRIAL-BF6618a70049644.otf"),
+  const [loaded, error] = useFonts({
+    'ES Klarheit': require('@/assets/fonts/ESKlarheitGrotesk-Rg-TRIAL-BF6618a7002c70f.otf'),
+    'ES Klarheit Medium': require('@/assets/fonts/ESKlarheitGrotesk-Smbd-TRIAL-BF6618a70009538.otf'),
+    'ES Klarheit Bold': require('@/assets/fonts/ESKlarheitGrotesk-Bd-TRIAL-BF6618a70049644.otf'),
   });
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowSplash(false);
-    }, 2000);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-      <SafeAreaProvider>
-        {showSplash ? (
-          <SplashScreen />
-        ) : (
-          <Stack
-            screenOptions={{
-              headerShown: false,
-            }}
-          />
-        )}
-      </SafeAreaProvider>
-    </ThemeProvider>
-  );
+  return <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <SafeAreaProvider><QueryClientProvider client={queryClient}><SessionProvider>
+      {loaded || error ? <Routes /> : <SplashScreen />}
+    </SessionProvider></QueryClientProvider></SafeAreaProvider>
+  </ThemeProvider>;
 }

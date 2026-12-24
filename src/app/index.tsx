@@ -1,5 +1,5 @@
 import Button from "@/component/common/Button";
-import { ArrowRight, ShieldCheck } from "lucide-react-native";
+import { ShieldCheck } from "lucide-react-native";
 import {
   Image,
   ImageBackground,
@@ -7,18 +7,22 @@ import {
   View,
   useColorScheme,
 } from "react-native";
+import { useState } from "react";
+import { useSession } from "@/context/SessionContext";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function Index() {
   const isDark = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
 
-  const handleGoogle = () => {
-    // TODO: Google sign-in
-  };
-
-  const handlePhone = () => {
-    // TODO: router.push("/phone")
+  const { login, refresh, logout, phase, error: sessionError } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const handleGoogle = async () => {
+    if (busy || phase === 'unconfigured') return;
+    setBusy(true); setError(null);
+    try { await login(); } catch (failure) { setError(failure instanceof Error ? failure.message : 'Sign-in failed.'); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -72,34 +76,21 @@ export default function Index() {
         </Text>
 
         <View className="mt-6">
-          <Button onPress={handleGoogle}>
+          <Button disabled={busy || phase === "unconfigured"} onPress={handleGoogle}>
             <Image
               source={require("@/assets/images/google.svg.webp")}
               className="h-5 w-5"
               style={{ width: 20, height: 20 }}
             />
             <Text className="font-klarheit-medium text-base text-slate-900 dark:text-slate-50">
-              Continue with Google
+              {busy ? "Signing in…" : "Continue with Google"}
             </Text>
           </Button>
 
-          <View className="my-4 flex-row items-center gap-3">
-            <View className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-            <Text className="font-klarheit text-[13px] text-slate-500 dark:text-slate-400">
-              or
-            </Text>
-            <View className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-          </View>
-
-          <Button
-            onPress={handlePhone}
-            className="justify-between border-primary-dark bg-primary"
-          >
-            <Text className="font-klarheit-medium text-base text-white">
-              Continue with phone number
-            </Text>
-            <ArrowRight size={18} color="#FFFFFF" />
-          </Button>
+          {phase === 'unconfigured' && <Text className="mt-4 text-sm text-amber-700 dark:text-amber-300">Developer setup: copy amplify_outputs.json from the deployed NearFix web backend and restart Expo.</Text>}
+          {(error || sessionError) && <Text accessibilityRole="alert" className="mt-4 text-sm text-red-600 dark:text-red-300">{error || sessionError}</Text>}
+          {phase === 'error' && <View className="mt-3 gap-2"><Button onPress={() => void refresh()}><Text>Retry session</Text></Button><Button onPress={() => void logout().catch((e) => setError(String(e)))}><Text>Sign out</Text></Button></View>}
+          <Text className="mt-4 text-center text-xs text-slate-500">Phone sign-in is not available yet.</Text>
         </View>
 
         <View className="mt-5 flex-row items-center justify-center gap-1.5">
