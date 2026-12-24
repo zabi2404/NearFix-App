@@ -1,0 +1,15 @@
+{
+  "cli": { "version": ">= 13.0.0", "appVersionSource": "local" },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": { "NEARFIX_REQUIRE_BACKEND": "1" }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": { "NEARFIX_REQUIRE_BACKEND": "1" }
+    },
+    "production": { "env": { "NEARFIX_REQUIRE_BACKEND": "1" } }
+  }
+}
